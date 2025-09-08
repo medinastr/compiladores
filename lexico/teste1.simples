@@ -1,0 +1,10 @@
+programa teste
+	inteiro a
+inicio
+	/*
+		dijsçioj
+	*/
+	leia a
+	a <- a * 10
+	escreva a
+fimprograma
