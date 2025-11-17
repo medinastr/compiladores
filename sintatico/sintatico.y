@@ -2,10 +2,17 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include "utils.c"
 
 void msg (char *);
-int yylex(void);
-int yyerror(char *);
+extern int yyerror(char *);
+extern char atomo[100];
+extern FILE *yyin;
+extern FILE *yyout;
+
+int contaVar = 0;
+int tipo;
+int rotulo = 0;
 
 %}
 
@@ -55,7 +62,19 @@ int yyerror(char *);
 %%
 
 programa
-    : cabecalho variaveis T_INICIO lista_comandos T_FIM
+    : cabecalho
+        { fprintf(yyout, "\tINPP\n"); }
+      variaveis
+        {
+            fprintf(yyout,"\tAMEM\t%d\n", contaVar);
+            empilha(contaVar);
+        }
+      T_INICIO lista_comandos T_FIM
+        {
+            int conta = desempilha();
+            fprintf(yyout,"\tDMEM\t%d\n", conta);
+            fprintf(yyout,"\tFIMP\n");
+        }
     ;
 
 cabecalho
@@ -74,12 +93,26 @@ declaracao_variaveis
 
 tipo
     : T_LOGICO
+        { tipo = LOG; }
     | T_INTEIRO
+        { tipo = INT; }
     ;
 
 lista_variaveis
     : T_IDENTIF lista_variaveis
+        {
+            strcpy (elemTab.id, atomo);
+            elemTab.tipo = tipo;
+            elemTab.end = contaVar++;
+            insereSimbolo (elemTab);
+        }
     | T_IDENTIF
+        {
+            strcpy (elemTab.id, atomo);
+            elemTab.tipo = tipo;
+            elemTab.end = contaVar++;
+            insereSimbolo(elemTab);
+        }
     ;
 
 lista_comandos
@@ -97,44 +130,108 @@ comando
 
 leitura
     : T_LEIA T_IDENTIF
+        {
+            int pos = buscaSimbolo(atomo);
+            fprintf(yyout,"\tLEIA\n");
+            fprintf(yyout,"\tARZG\t%d\n", tabSimb[pos].end);
+        }
     ;
 
 escrita
     : T_ESCREVA expressao
+        {
+            { fprintf(yyout,"\tESCR\n"); }
+        }
     ;
 
 repeticao
-    : T_ENQT expressao T_FACA lista_comandos T_FIMENQT
+    : T_ENQT
+        {
+            fprintf(yyout,"L%d\tNADA\n", ++rotulo);
+            empilha(rotulo);
+        }
+      expressao T_FACA
+        {
+            fprintf(yyout,"\tDSVF\tL%d\n", ++rotulo);
+            empilha(rotulo);
+        }
+      lista_comandos T_FIMENQT
+        {
+            int y = desempilha();
+            int x = desempilha();
+            fprintf(yyout,"\tDSVS\tL%d\n", x);
+            fprintf(yyout,"L%d\tNADA\n", y);
+        }
     ;
 
 selecao
-    : T_SE expressao T_ENTAO lista_comandos T_SENAO lista_comandos T_FIMSE
+    : T_SE expressao T_ENTAO
+        { 
+            fprintf(yyout,"\tDSVF\tL%d\n", ++rotulo);
+            empilha(rotulo);
+        }
+      lista_comandos T_SENAO
+        {
+            int x = desempilha();
+            fprintf(yyout,"\tDSVS\tL%d\n", ++rotulo);
+            fprintf(yyout,"L%d\tNADA\n", x);
+        }
+      lista_comandos T_FIMSE
+        {
+            int y = desempilha();
+            fprintf(yyout,"L%d\tNADA\n", y);
+        }
     ;
 
 atribuicao
-    : T_IDENTIF T_ATRIB expressao
+    : T_IDENTIF
+        {
+            int pos = buscaSimbolo(atomo);
+            empilha(pos);
+        }
+      T_ATRIB expressao
+        {
+            int pos = desempilha();
+            fprintf(yyout,"\tARZG\t%d\n", tabSimb[pos].end);
+        }
     ;
 
 expressao
     : expressao T_VEZES expressao
+        { fprintf(yyout,"\tMULT\n"); }
     | expressao T_DIV expressao
+        { fprintf(yyout,"\tDIVI\n"); }
     | expressao T_MENOS expressao
+        { fprintf(yyout,"\tSUBT\n"); }
     | expressao T_MAIS expressao
+        { fprintf(yyout,"\tSOMA\n"); }
     | expressao T_MAIOR expressao
+        { fprintf(yyout,"\tCMMA\n"); }
     | expressao T_MENOR expressao
+        { fprintf(yyout,"\tCMME\n"); }
     | expressao T_IGUAL expressao
+        { fprintf(yyout,"\tCMIG\n"); }
     | expressao T_E expressao
+        { fprintf(yyout,"\tCONJ\n"); }
     | expressao T_OU expressao
+        { fprintf(yyout,"\tDISJ\n"); }
     | termo
     ;
 
 termo
     : T_IDENTIF
+        {
+            int pos = buscaSimbolo(atomo);
+            fprintf(yyout,"\tCRVG\t%d\n", tabSimb[pos].end);
+        }
     | T_NUMERO
+        { fprintf(yyout,"\tCRCT\t%s\n", atomo); }
     | T_V
+        { fprintf(yyout,"\tCRCT\t1\n"); }
     | T_F
+        { fprintf(yyout,"\tCRCT\t0\n"); }
     | T_NAO termo
-    | T_F
+        { fprintf(yyout,"\tCRVG\tNEGA\n"); }
     | T_ABRE expressao T_FECHA
     ;
 
@@ -145,7 +242,23 @@ int yyerror (char *s){
     msg(s);
 }
 
-int main (){
+int main (int argc, char *argv){
+
+    char nameIn[30], nameOut[30], *p;
+    if(argc < 2) {
+        printf("Uso:\n\t%d <nomefonte>[.simples]\n\n", argv[0]);
+        return 10;
+    }
+    p = strstr(argv[1], ".simples");
+    if(p) p = 0;
+    strcpy(nameIn, argv[1]);
+    strcpy(nameOut, argv[1]);
+    strcpy(nameIn, ".simples");
+    strcpy(nameOut, ".mvs");
+    yyin = fopen(nameIn, "rt");
+    yyout = fopen(nameOut, "wt");
+
     yyparse();
     printf("Programa OK!\n");
+    return 0;
 }

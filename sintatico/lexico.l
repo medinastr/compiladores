@@ -2,7 +2,7 @@
 	int numLinha = 1; /* variavel para contar numero de linhas */
 	#include "sintatico.h" 
 	char atomo[100];
-	void msg(char *);
+	int yyerror(char *);
 %}
 
 identificador   [a-zA-Z][a-zA-Z0-9]*
@@ -62,13 +62,13 @@ logico        	{ return T_LOGICO; }
 <coment>.*	    /* nada */
 <coment>\n	    ++numLinha;
 
-.		        msg ("ERRO LEXICO - simbolo desconhecido!");
+.		        yyerror ("ERRO LEXICO - simbolo desconhecido!");
 
 %%
 
 int yywrap (void) { return 1; }
 
-void msg (char *s) {
+int yyerror (char *s) {
 	printf("\nLinha %d: %s\n\n", numLinha, s);
 	exit (10);
 }
