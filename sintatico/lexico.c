@@ -515,7 +515,7 @@ char *yytext;
 	int numLinha = 1; /* variavel para contar numero de linhas */
 	#include "sintatico.h" 
 	char atomo[100];
-	void msg(char *);
+	int yyerror(char *);
 #line 520 "lexico.c"
 
 #line 522 "lexico.c"
@@ -992,7 +992,7 @@ YY_RULE_SETUP
 case 38:
 YY_RULE_SETUP
 #line 65 "lexico.l"
-msg ("ERRO LEXICO - simbolo desconhecido!");
+yyerror ("ERRO LEXICO - simbolo desconhecido!");
 	YY_BREAK
 case 39:
 YY_RULE_SETUP
@@ -2010,7 +2010,7 @@ void yyfree (void * ptr )
 
 int yywrap (void) { return 1; }
 
-void msg (char *s) {
+int yyerror (char *s) {
 	printf("\nLinha %d: %s\n\n", numLinha, s);
 	exit (10);
 }
